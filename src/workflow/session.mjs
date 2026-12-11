@@ -38,10 +38,36 @@ export class PressSession {
   }
 
   stream(mode) {
+    return this.serial.submit(() => this.runStream(mode))
+  }
+
+  async runStream(mode) {
     const batches = this.inbox.stream()
-    return Promise.allSettled(batches.map(batch =>
-      this.serial.submit(() => this.commit(batch, mode, '连续来稿'))
-    ))
+    if (!batches.length) return []
+    // 先在离屏状态下走完整条承接链：任一基版不符即整组拒收，板面保持原状。
+    const stages = []
+    let edition = this.current
+    for (const batch of batches) {
+      if (this.inbox.wasApplied(batch.id)) throw new RangeError('该修订已使用')
+      edition = prepareRevision(edition, batch)
+      stages.push({ batch, edition })
+    }
+    // 链上各稿的有效修订已累积进末稿，只让定稿真正上屏一次。
+    const finalStage = stages[stages.length - 1]
+    const report = await this.recorder.record(finalStage.edition, mode)
+    const chain = stages.map((stage, index) => ({
+      batch: stage.batch,
+      role: index === stages.length - 1 ? '呈现' : '试排',
+      carriedInto: index === stages.length - 1 ? null : finalStage.batch.id
+    }))
+    for (const { batch } of stages) this.inbox.applied(batch.id)
+    this.finishStream(chain, finalStage.edition, report)
+    return chain.map(item => ({
+      id: item.batch.id,
+      status: 'fulfilled',
+      value: item.role === '呈现' ? report : null,
+      role: item.role
+    }))
   }
 
   async commit(batch, mode, channel) {
@@ -58,6 +84,14 @@ export class PressSession {
     this.inbox.applied(batch.id)
     report.editionDelta = editionDelta(report.beforeEdition, report.afterEdition)
     this.history.add(batch, report, channel)
+    this.onReport(report)
+  }
+
+  finishStream(chain, target, report) {
+    this.current = target
+    this.latest = report
+    report.editionDelta = editionDelta(report.beforeEdition, report.afterEdition)
+    this.history.addStream(chain, report)
     this.onReport(report)
   }
 

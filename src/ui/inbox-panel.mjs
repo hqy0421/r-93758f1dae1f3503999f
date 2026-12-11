@@ -43,16 +43,32 @@ export function showHistory(ui, history) {
   }
   const list = el(document, 'ol', { className: 'history-list' })
   for (const entry of history.entries) {
-    const item = el(document, 'li', { attrs: { 'data-history': entry.revision } })
+    const item = el(document, 'li', {
+      className: entry.displayed ? 'history-presented' : 'history-merged',
+      attrs: {
+        'data-history': entry.revision,
+        'data-disposition': entry.disposition,
+        'data-stream-group': entry.streamGroup ?? ''
+      }
+    })
     item.append(
       el(document, 'strong', { text: entry.title }),
       el(document, 'span', { text: entry.from + ' → ' + entry.revision }),
-      el(document, 'span', { className: 'state', text: entry.disposition }),
-      el(document, 'span', {
+      el(document, 'span', { className: 'state', text: entry.disposition })
+    )
+    if (entry.carriedInto) {
+      item.append(el(document, 'span', {
+        className: 'muted',
+        text: '试排未上屏 · 修订并入 ' + entry.carriedInto
+      }))
+    } else if (entry.summary) {
+      item.append(el(document, 'span', {
         className: 'muted',
         text: entry.channel + ' · DOM ' + (entry.summary.added + entry.summary.removed)
-      })
-    )
+      }))
+    } else {
+      item.append(el(document, 'span', { className: 'muted', text: entry.channel }))
+    }
     list.append(item)
   }
   fragment.append(list)

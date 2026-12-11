@@ -7,6 +7,7 @@ import { RevisionInbox } from './workflow/inbox.mjs'
 import { PressHistory } from './workflow/history.mjs'
 import { PressSession } from './workflow/session.mjs'
 import { DeliveryDesk } from './ui/delivery-desk.mjs'
+import { archiveRecord } from './delivery/archive.mjs'
 import { showHistory, showInbox } from './ui/inbox-panel.mjs'
 import { showComparison, showReport } from './ui/measurement-panel.mjs'
 import { showReading } from './ui/reading-panel.mjs'
@@ -111,8 +112,11 @@ function createApp(root) {
         return
       case 'stream': {
         const results = await session.stream(ui.updateMode.value)
-        const failed = results.find(item => item.status === 'rejected')
-        if (failed) announce('部分来稿未应用 · ' + errorText(failed.reason))
+        if (results.length) {
+          const merged = results.filter(item => item.role === '试排').length
+          const detail = merged ? `，试排 ${merged} 份并入定稿` : ''
+          announce('连续来稿已按定稿呈现一次' + detail)
+        }
         return
       }
       case 'reset':
@@ -168,7 +172,7 @@ function createApp(root) {
         announce('已清除本机呈现记录')
         return
       case 'archive-history':
-        delivery.save('呈现记录', 'json', history.entries)
+        delivery.save('复校归档', 'json', archiveRecord(history, inbox))
         return
       default:
         delivery.handle(key, id)

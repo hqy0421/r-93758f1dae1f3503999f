@@ -319,6 +319,16 @@ summary:focus-visible,
   overflow-wrap: anywhere;
 }
 
+.history-merged {
+  opacity: 0.72;
+  background: #f3efe4;
+}
+
+.history-merged .state {
+  color: #6d5a2c;
+  background: #e3d4a2;
+}
+
 .sheet-column {
   min-height: 0;
   min-width: 0;

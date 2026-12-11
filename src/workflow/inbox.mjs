@@ -31,6 +31,17 @@ export class RevisionInbox {
     return this.rapid.filter(batch => !this.wasApplied(batch.id))
   }
 
+  catalog() {
+    return [...this.ordered, ...this.rapid].map(batch => ({
+      id: batch.id,
+      title: batch.title,
+      hint: batch.hint,
+      base: batch.base ?? null,
+      stream: this.rapid.includes(batch),
+      consumed: this.wasApplied(batch.id)
+    }))
+  }
+
   reset() {
     this.consumed.clear()
   }
